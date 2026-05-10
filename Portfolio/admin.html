@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard</title>
+
+<style>
+:root {
+    --primary:#6366f1;
+    --success:#22c55e;
+    --danger:#ef4444;
+    --dark:#0f172a;
+    --card:#1e293b;
+}
+
+body{
+    background:var(--dark);
+    color:white;
+    font-family:sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.hidden{display:none;}
+
+.auth-box{
+    background:var(--card);
+    padding:30px;
+    border-radius:15px;
+    width:350px;
+}
+
+.container{width:100%;max-width:1100px;}
+
+.dashboard{
+    background:var(--card);
+    padding:30px;
+    border-radius:20px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:20px;
+}
+
+input,select,textarea{
+    width:100%;
+    margin:8px 0;
+    padding:10px;
+    border-radius:8px;
+    background:#0f172a;
+    color:white;
+    border:1px solid #333;
+}
+
+button{
+    width:100%;
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.btn-primary{background:var(--primary);}
+.btn-success{background:var(--success);}
+.btn-danger{background:var(--danger);}
+
+.item-box{
+    background:#0f172a;
+    padding:10px;
+    border-radius:10px;
+    margin-bottom:10px;
+    border:1px solid #333;
+}
+
+.item-box img{
+    width:80px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="authSection" class="auth-box">
+
+<div id="loginForm">
+<h2>Login</h2>
+<input type="text" id="loginEmail" placeholder="Username">
+<input type="password" id="loginPass" placeholder="Password">
+<button class="btn-primary" onclick="processAuth('login')">Login</button>
+
+<p onclick="toggleAuth(true)" style="cursor:pointer;text-align:center;">
+Don't have an account? Click here
+</p>
+</div>
+
+<div id="signupForm" class="hidden">
+<h2>Signup</h2>
+<input type="text" id="regEmail">
+<input type="password" id="regPass">
+<button class="btn-success" onclick="processAuth('signup')">Signup</button>
+
+<p onclick="toggleAuth(false)" style="cursor:pointer;text-align:center;">
+Already have account? Login
+</p>
+</div>
+
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardSection" class="container hidden">
+<div class="dashboard">
+
+<h2>Dashboard</h2>
+
+<div class="grid">
+
+<!-- PROJECT -->
+<form action="admin_handler.php" method="POST" enctype="multipart/form-data">
+<h3>Project / Cert</h3>
+<select name="category">
+<option value="projects">Project</option>
+<option value="certs">Certificate</option>
+</select>
+<input name="title" required>
+<input type="file" name="image" required>
+<button name="save_item" class="btn-primary">Upload</button>
+</form>
+
+<!-- EXPERIENCE -->
+<form action="admin_handler.php" method="POST">
+<h3>Experience</h3>
+<input name="duration" required>
+<input name="role" required>
+<textarea name="description"></textarea>
+<button name="save_exp" class="btn-success">Save</button>
+</form>
+
+<!-- CONTACT -->
+<form action="admin_handler.php" method="POST" enctype="multipart/form-data">
+<h3>Contact</h3>
+<input name="email" placeholder="Email">
+<input name="phone" placeholder="Phone">
+<input name="facebook" placeholder="Facebook Link">
+<input name="github" placeholder="GitHub Link">
+<input name="linkedin" placeholder="LinkedIn Link">
+<input type="file" name="qr">
+<button name="save_contact" class="btn-success">Save Contact</button>
+</form>
+
+</div>
+
+<hr style="margin:30px 0">
+
+<h3>Uploaded Data</h3>
+<div id="adminData"></div>
+
+<div style="text-align:right; margin-top:20px;">
+<button style="width:auto; padding:5px 15px; font-size:12px;" onclick="logout()">
+Logout
+</button>
+</div>
+
+</div>
+</div>
+
+<script>
+
+// TOGGLE LOGIN
+function toggleAuth(showSignup){
+document.getElementById('loginForm').classList.toggle('hidden', showSignup);
+document.getElementById('signupForm').classList.toggle('hidden', !showSignup);
+}
+
+// LOGIN / SIGNUP
+async function processAuth(type){
+
+const email = type==='login'
+? document.getElementById('loginEmail').value
+: document.getElementById('regEmail').value;
+
+const pass = type==='login'
+? document.getElementById('loginPass').value
+: document.getElementById('regPass').value;
+
+const fd = new FormData();
+
+if(type==='login'){
+fd.append('login',true);
+}else{
+fd.append('signup',true);
+}
+
+fd.append('username',email);
+fd.append('password',pass);
+
+const res = await fetch('admin_handler.php',{
+method:'POST',
+body:fd
+});
+
+let txt = await res.text();
+
+if(txt==="success"){
+document.getElementById('authSection').classList.add('hidden');
+document.getElementById('dashboardSection').classList.remove('hidden');
+}else{
+alert("Login Failed");
+}
+}
+
+// LOAD DATA
+async function loadAdminData(){
+
+const res = await fetch('fetch_data.php');
+const data = await res.json();
+
+const container = document.getElementById('adminData');
+
+container.innerHTML = `
+
+<h4>Projects / Certificates</h4>
+${[...data.projects, ...data.certs].map(i=>`
+<div class="item-box">
+<img src="${i.img_path}">
+<input id="title-${i.id}" value="${i.title}">
+<button onclick="updateItem(${i.id})">Save</button>
+<button class="btn-danger" onclick="deleteItem(${i.id})">Delete</button>
+</div>
+`).join('')}
+
+<h4>Experience</h4>
+${data.exps.map(i=>`
+<div class="item-box">
+<input id="role-${i.id}" value="${i.role}">
+<input id="duration-${i.id}" value="${i.duration}">
+<textarea id="desc-${i.id}">${i.description}</textarea>
+<button onclick="updateExp(${i.id})">Save</button>
+</div>
+`).join('')}
+
+`;
+}
+
+// DELETE
+function deleteItem(id){
+if(confirm("Delete?")){
+window.location.href="admin_handler.php?delete="+id;
+}
+}
+
+// UPDATE PROJECT
+function updateItem(id){
+const title=document.getElementById('title-'+id).value;
+
+const fd=new FormData();
+fd.append('update_item',true);
+fd.append('id',id);
+fd.append('title',title);
+
+fetch('admin_handler.php',{
+method:'POST',
+body:fd
+}).then(()=>loadAdminData());
+}
+
+// UPDATE EXP
+function updateExp(id){
+const role=document.getElementById('role-'+id).value;
+const duration=document.getElementById('duration-'+id).value;
+const desc=document.getElementById('desc-'+id).value;
+
+const fd=new FormData();
+fd.append('update_exp',true);
+fd.append('id',id);
+fd.append('role',role);
+fd.append('duration',duration);
+fd.append('description',desc);
+
+fetch('admin_handler.php',{
+method:'POST',
+body:fd
+}).then(()=>loadAdminData());
+}
+
+// LOGOUT
+function logout(){
+location.reload();
+}
+
+// AUTO LOAD
+loadAdminData();
+
+</script>
+
+</body>
+</html>
